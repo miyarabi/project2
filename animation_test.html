@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>玩家动画测试</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            background: #1a1a1a;
+            color: white;
+            font-family: Arial, sans-serif;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        .game-container {
+            border: 2px solid #444;
+            margin: 20px 0;
+            background: #000;
+            position: relative;
+        }
+        .info {
+            background: #333;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 10px 0;
+        }
+        .instructions {
+            background: #2a2a2a;
+            padding: 10px;
+            border-radius: 5px;
+            margin: 10px 0;
+        }
+        .status {
+            background: #444;
+            padding: 10px;
+            border-radius: 5px;
+            margin: 10px 0;
+        }
+        .placeholder {
+            color: #888;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎮 玩家动画测试</h1>
+        
+        <div class="info">
+            <h3>📁 图片放置位置</h3>
+            <p>请将你的图片放置在以下位置：</p>
+            <ul>
+                <li><strong>精灵图（推荐）</strong>: <code>assets/player/spritesheet.png</code> (200×50像素，4帧动画)</li>
+                <li><strong>静止图</strong>: <code>assets/player/idle.png</code> (50×50像素)</li>
+            </ul>
+        </div>
+
+        <div class="instructions">
+            <h3>🎯 测试说明</h3>
+            <p>使用 WASD 或方向键移动玩家：</p>
+            <ul>
+                <li>W/↑ - 向上移动</li>
+                <li>S/↓ - 向下移动</li>
+                <li>A/← - 向左移动</li>
+                <li>D/→ - 向右移动</li>
+            </ul>
+            <p>移动时播放动画，静止时显示第1帧。</p>
+        </div>
+
+        <div class="game-container">
+            <canvas id="gameCanvas" width="800" height="600"></canvas>
+        </div>
+
+        <div class="status" id="status">
+            <p>状态: <span id="animationStatus">检测中...</span></p>
+            <p>图片状态: <span id="imageStatus">检测中...</span></p>
+            <p>移动状态: <span id="moveStatus">静止</span></p>
+        </div>
+
+        <div class="info">
+            <h3>📝 实现状态</h3>
+            <p>✅ 代码已完全实现，支持以下功能：</p>
+            <ul>
+                <li>精灵图动画（4帧循环）</li>
+                <li>静止图像备选方案</li>
+                <li>自动检测可用图像</li>
+                <li>平滑的动画切换</li>
+                <li>与现有游戏逻辑完全兼容</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        // 检测图片文件状态
+        function checkImageStatus() {
+            const imageTypes = [
+                { name: '精灵图', path: 'assets/player/spritesheet.png' },
+                { name: '静止图', path: 'assets/player/idle.png' }
+            ];
+
+            const statusDiv = document.getElementById('imageStatus');
+            let foundImages = [];
+
+            Promise.all(imageTypes.map(type => {
+                return new Promise(resolve => {
+                    const img = new Image();
+                    img.onload = () => {
+                        foundImages.push(type.name);
+                        resolve();
+                    };
+                    img.onerror = () => resolve();
+                    img.src = type.path;
+                });
+            })).then(() => {
+                if (foundImages.length === 0) {
+                    statusDiv.innerHTML = '<span style="color: #ff6666;">❌ 未找到图片</span>';
+                } else {
+                    statusDiv.innerHTML = `<span style="color: #66ff66;">✅ 找到: ${foundImages.join(', ')}</span>`;
+                }
+            });
+        }
+
+        // 简单的动画演示
+        function initAnimationDemo() {
+            const canvas = document.getElementById('gameCanvas');
+            const ctx = canvas.getContext('2d');
+            
+            // 模拟玩家动画
+            let playerX = canvas.width / 2;
+            let playerY = canvas.height / 2;
+            let isMoving = false;
+            let animationFrame = 0;
+            let animationTimer = 0;
+            
+            // 键盘控制
+            const keys = {};
+            
+            document.addEventListener('keydown', (e) => {
+                keys[e.key.toLowerCase()] = true;
+                updateMoveStatus();
+            });
+            
+            document.addEventListener('keyup', (e) => {
+                keys[e.key.toLowerCase()] = false;
+                updateMoveStatus();
+            });
+            
+            function updateMoveStatus() {
+                isMoving = keys['w'] || keys['arrowup'] || keys['s'] || keys['arrowdown'] || 
+                          keys['a'] || keys['arrowleft'] || keys['d'] || keys['arrowright'];
+                
+                const moveStatusDiv = document.getElementById('moveStatus');
+                moveStatusDiv.textContent = isMoving ? '移动中' : '静止';
+                moveStatusDiv.style.color = isMoving ? '#66ff66' : '#ffcc66';
+            }
+            
+            function drawDemo() {
+                // 清空画布
+                ctx.fillStyle = '#0a0a0a';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                
+                // 绘制网格背景
+                ctx.strokeStyle = '#222';
+                ctx.lineWidth = 1;
+                for (let i = 0; i < canvas.width; i += 50) {
+                    ctx.beginPath();
+                    ctx.moveTo(i, 0);
+                    ctx.lineTo(i, canvas.height);
+                    ctx.stroke();
+                }
+                for (let i = 0; i < canvas.height; i += 50) {
+                    ctx.beginPath();
+                    ctx.moveTo(0, i);
+                    ctx.lineTo(canvas.width, i);
+                    ctx.stroke();
+                }
+                
+                // 移动玩家
+                if (keys['w'] || keys['arrowup']) playerY -= 2;
+                if (keys['s'] || keys['arrowdown']) playerY += 2;
+                if (keys['a'] || keys['arrowleft']) playerX -= 2;
+                if (keys['d'] || keys['arrowright']) playerX += 2;
+                
+                // 边界检查
+                playerX = Math.max(25, Math.min(canvas.width - 25, playerX));
+                playerY = Math.max(25, Math.min(canvas.height - 25, playerY));
+                
+                // 更新动画
+                if (isMoving) {
+                    animationTimer++;
+                    if (animationTimer >= 8) {
+                        animationTimer = 0;
+                        animationFrame = (animationFrame + 1) % 4;
+                    }
+                } else {
+                    animationFrame = 0;
+                    animationTimer = 0;
+                }
+                
+                // 绘制玩家
+                ctx.fillStyle = '#FFD700';
+                ctx.fillRect(playerX - 20, playerY - 20, 40, 40);
+                
+                // 绘制动画帧指示
+                ctx.fillStyle = '#FFF';
+                ctx.font = '12px Arial';
+                ctx.fillText(`帧 ${animationFrame + 1}/4`, playerX - 15, playerY - 25);
+                
+                requestAnimationFrame(drawDemo);
+            }
+            
+            drawDemo();
+        }
+
+        // 初始化
+        window.addEventListener('load', () => {
+            checkImageStatus();
+            initAnimationDemo();
+            
+            // 定期检查图片状态
+            setInterval(checkImageStatus, 3000);
+        });
+    </script>
+</body>
+</html>

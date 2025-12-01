@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sismato - 圆葱大作战</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background: linear-gradient(135deg, #1a1a2e, #0f0f1e);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            font-family: 'Arial', sans-serif;
+            overflow: auto;
+        }
+        
+        #gameContainer {
+            position: relative;
+            border: 3px solid #16213e;
+            border-radius: 12px;
+            box-shadow: 0 0 30px rgba(0, 0, 0, 0.8), 0 0 60px rgba(176, 196, 222, 0.3);
+            animation: glow 2s ease-in-out infinite alternate;
+        }
+        
+        @keyframes glow {
+            from { box-shadow: 0 0 30px rgba(0, 0, 0, 0.8), 0 0 60px rgba(176, 196, 222, 0.3); }
+            to { box-shadow: 0 0 40px rgba(0, 0, 0, 0.9), 0 0 80px rgba(176, 196, 222, 0.5); }
+        }
+        
+        canvas {
+            background: radial-gradient(circle at center, #1a2332, #0a0e1a);
+            display: block;
+            border-radius: 8px;
+        }
+        
+        #ui {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: white;
+            font-size: 18px;
+            font-weight: bold;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.8);
+            background: transparent;
+            padding: 10px;
+            border-radius: 5px;
+        }
+        
+        #pauseButton {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: linear-gradient(135deg, #4a5568, #2d3748);
+            color: white;
+            border: 2px solid #B0C4DE;
+            padding: 10px 15px;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 4px 15px rgba(176, 196, 222, 0.4);
+            z-index: 100;
+            display: none; /* 默认隐藏 */
+        }
+        
+        #pauseButton:hover {
+            background: linear-gradient(135deg, #5a6578, #3d4758);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(176, 196, 222, 0.6);
+            border-color: #B0C4DE;
+        }
+        
+        #pauseButton:active {
+            transform: translateY(0);
+            box-shadow: 0 2px 10px rgba(176, 196, 222, 0.4);
+        }
+        
+        .ui-item {
+            margin: 8px 0;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .ui-icon {
+            font-size: 20px;
+        }
+        
+        #gameOver {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: linear-gradient(135deg, rgba(0, 0, 0, 0.95), rgba(176, 196, 222, 0.2));
+            padding: 40px;
+            border-radius: 15px;
+            text-align: center;
+            color: white;
+            display: none;
+            box-shadow: 0 0 30px rgba(176, 196, 222, 0.8);
+            animation: slideIn 0.5s ease-out;
+        }
+        
+        @keyframes slideIn {
+            from { transform: translate(-50%, -50%) scale(0); opacity: 0; }
+            to { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+        }
+        
+        #startScreen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, rgba(0, 0, 0, 0.98), rgba(15, 52, 96, 0.95));
+            display: flex;
+            align-items: center;
+            color: white;
+        }
+        
+        .start-left {
+            width: 33.33%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding-left: 20px;
+            padding-right: 20px;
+        }
+        
+        #startScreen.has-custom-background {
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+        }
+        
+        #startScreen.has-custom-background .start-left {
+            background: transparent;
+            padding: 20px;
+            margin: 20px;
+        }
+        
+        h1 {
+            font-size: 48px;
+            margin-bottom: 10px;
+            text-shadow: 3px 3px 6px rgba(0, 0, 0, 0.8), 0 0 20px rgba(255, 215, 0, 0.6);
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+        
+        button {
+            background: linear-gradient(135deg, #B0C4DE, #87CEFA);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            font-size: 18px;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+            margin: 10px;
+            transition: all 0.3s;
+            box-shadow: 0 4px 15px rgba(176, 196, 222, 0.4);
+        }
+        
+        button:hover {
+            background: linear-gradient(135deg, #E6F3FF, #B0C4DE);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(176, 196, 222, 0.6);
+        }
+        
+        #upgradeMenu {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: linear-gradient(135deg, rgba(0, 0, 0, 0.98), rgba(45, 53, 97, 0.95));
+            padding: 30px;
+            border-radius: 15px;
+            text-align: center;
+            color: white;
+            display: none;
+            min-width: 500px;
+            box-shadow: 0 0 30px rgba(69, 123, 233, 0.8);
+            animation: slideIn 0.3s ease-out;
+        }
+        
+        .upgrade-option {
+            background: linear-gradient(135deg, #2d3561, #1e2341);
+            margin: 15px;
+            padding: 20px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+            border: 2px solid transparent;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+        }
+        
+        .upgrade-option:hover {
+            background: linear-gradient(135deg, #3d4571, #2d3561);
+            border-color: #B0C4DE;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 15px rgba(176, 196, 222, 0.4);
+        }
+        
+        .controls {
+            margin-top: 20px;
+            padding: 20px;
+            background: rgba(0, 0, 0, 0.5);
+            border-radius: 10px;
+        }
+        
+        .control-item {
+            margin: 8px 0;
+            font-size: 16px;
+        }
+        
+        .exp-bar {
+            width: 200px;
+            height: 8px;
+            background: #333;
+            border-radius: 4px;
+            overflow: hidden;
+            margin-left: 10px;
+        }
+        
+        .exp-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #00ff00, #ffff00);
+            transition: width 0.3s;
+        }
+        
+        #pauseMenu {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: linear-gradient(135deg, rgba(0, 0, 0, 0.95), rgba(45, 53, 97, 0.95));
+            padding: 30px;
+            border-radius: 15px;
+            text-align: center;
+            color: white;
+            display: none;
+            min-width: 400px;
+            box-shadow: 0 0 30px rgba(69, 123, 233, 0.8);
+            animation: slideIn 0.3s ease-out;
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <canvas id="gameCanvas"></canvas>
+        
+        <div id="ui">
+            <div class="ui-item">
+                <span class="ui-icon">❤️</span>
+                <span>生命值: <span id="health">100</span></span>
+            </div>
+            <div class="ui-item">
+                <span class="ui-icon">⭐</span>
+                <span>分数: <span id="score">0</span></span>
+            </div>
+            <div class="ui-item">
+                <span class="ui-icon">🌊</span>
+                <span>波次: <span id="wave">1</span></span>
+            </div>
+            <div class="ui-item">
+                <span class="ui-icon">⬆️</span>
+                <span>等级: <span id="level">1</span></span>
+            </div>
+            <div class="ui-item">
+                <span class="ui-icon">✨</span>
+                <span>经验值:</span>
+                <div class="exp-bar">
+                    <div class="exp-fill" id="expBar" style="width: 0%"></div>
+                </div>
+            </div>
+        </div>
+        
+        <button id="pauseButton" onclick="togglePause()">⏸️ 暂停</button>
+        
+        <div id="startScreen">
+            <div class="start-left">
+                <div class="controls">
+                    <div class="control-item"><span id="movementIcon">⌨️</span> 使用 WASD 或方向键移动</div>
+                    <div class="control-item"><span id="attackIcon">🎯</span> 自动攻击最近敌人</div>
+                    <div class="control-item"><span id="upgradeIcon">⚡</span> 升级强化能力</div>
+                    <div class="control-item"><span id="survivalIcon">🛡️</span> 生存越来越强的波次</div>
+                </div>
+                <button onclick="startGame()"><span id="startIcon">▶️</span> 开始游戏</button>
+            </div>
+        </div>
+        
+        <div id="gameOver">
+            <h2>💀 游戏结束！</h2>
+            <p style="font-size: 20px; margin: 15px 0;">最终分数: <span id="finalScore">0</span></p>
+            <p style="font-size: 18px; margin: 10px 0;">存活波次: <span id="finalWave">1</span></p>
+            <p style="font-size: 18px; margin: 10px 0;">达到等级: <span id="finalLevel">1</span></p>
+            <button onclick="restartGame()">🔄 重新开始</button>
+        </div>
+        
+        <div id="upgradeMenu">
+            <h2>⚡ 选择升级！</h2>
+            <div id="upgradeOptions"></div>
+        </div>
+        
+        <div id="pauseMenu">
+            <h2>⏸️ 游戏暂停</h2>
+            <div class="controls">
+                <div class="control-item">🎮 使用 WASD 或方向键移动</div>
+                <div class="control-item">🔫 自动攻击最近敌人</div>
+                <div class="control-item">⏸️ 按 ESC 或 P 键继续游戏</div>
+            </div>
+            <button onclick="togglePause()">▶️ 继续游戏</button>
+            <button onclick="restartGame()">🔄 重新开始</button>
+            <button onclick="backToStartMenu()">🏠 回到开始界面</button>
+        </div>
+    </div>
+    
+    <script>
+        // 图标配置 - 在这里自定义所有图标
+        const UI_ICONS = {
+            // 开始界面图标
+            movement: '⌨️',        // 移动操作图标
+            attack: '🎯',          // 攻击图标  
+            upgrade: '⚡',         // 升级图标
+            survival: '🛡️',       // 生存图标
+            start: '▶️',           // 开始游戏图标
+            
+            // UI界面图标
+            health: '❤️',          // 生命值图标
+            score: '🏆',           // 分数图标
+            wave: '🌊',            // 波次图标
+            level: '⭐',           // 等级图标
+            exp: '✨',             // 经验值图标
+            pause: '⏸️',          // 暂停图标
+            play: '▶️',            // 继续游戏图标
+            
+            // 游戏结束界面
+            gameOver: '💀',        // 游戏结束图标
+            restart: '🔄',         // 重新开始图标
+            
+            // 升级选项图标
+            healthUpgrade: '💪',    // 生命强化图标
+            damageUpgrade: '⚔️',    // 攻击强化图标
+            speedUpgrade: '💨',     // 速度强化图标
+            firerateUpgrade: '🔥',  // 射速强化图标
+            dualUpgrade: '🔫',      // 双持武器图标
+            tripleUpgrade: '🎯'      // 三连发图标
+        };
+        
+        // 应用自定义图标到UI
+        function applyCustomIcons() {
+            // 更新开始界面图标
+            const movementIcon = document.getElementById('movementIcon');
+            const attackIcon = document.getElementById('attackIcon');
+            const upgradeIcon = document.getElementById('upgradeIcon');
+            const survivalIcon = document.getElementById('survivalIcon');
+            const startIcon = document.getElementById('startIcon');
+            
+            if (movementIcon) movementIcon.textContent = UI_ICONS.movement;
+            if (attackIcon) attackIcon.textContent = UI_ICONS.attack;
+            if (upgradeIcon) upgradeIcon.textContent = UI_ICONS.upgrade;
+            if (survivalIcon) survivalIcon.textContent = UI_ICONS.survival;
+            if (startIcon) startIcon.textContent = UI_ICONS.start;
+            
+            // 更新UI图标
+            const uiIcons = document.querySelectorAll('.ui-icon');
+            if (uiIcons && uiIcons.length > 0) {
+                uiIcons[0].textContent = UI_ICONS.health; // 第一个图标是生命值
+                if (uiIcons.length > 1) uiIcons[1].textContent = UI_ICONS.score; // 第二个图标是分数
+                if (uiIcons.length > 2) uiIcons[2].textContent = UI_ICONS.wave;  // 第三个图标是波次
+                if (uiIcons.length > 3) uiIcons[3].textContent = UI_ICONS.level; // 第四个图标是等级
+                if (uiIcons.length > 4) uiIcons[4].textContent = UI_ICONS.exp;   // 第五个图标是经验值
+            }
+        }
+        
+        // 忽略浏览器扩展的错误
+        window.addEventListener('error', function(e) {
+            if (e.filename && e.filename.includes('content_scripts.umd.min.js')) {
+                e.preventDefault();
+                return true;
+            }
+        });
+        
+        // 忽略未处理的Promise错误（来自浏览器扩展）
+        window.addEventListener('unhandledrejection', function(e) {
+            if (e.reason && e.reason.stack && e.reason.stack.includes('content_scripts.umd.min.js')) {
+                e.preventDefault();
+                return true;
+            }
+        });
+    </script>
+    <script src="sounds.js"></script>
+    <script src="pixel-image-loader.js"></script>
+    <script src="game.js"></script>
+    <script src="force_load_images.js"></script>
+    <script>
+        // 页面加载完成后应用自定义图标
+        window.addEventListener('load', () => {
+            applyCustomIcons();
+            console.log('✅ 自定义图标已应用');
+        });
+    </script>
+</body>
+</html>

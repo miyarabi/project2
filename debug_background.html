@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>背景图片调试</title>
+    <style>
+        body {
+            margin: 20px;
+            font-family: Arial, sans-serif;
+            background: #222;
+            color: white;
+        }
+        canvas {
+            border: 2px solid #555;
+            margin: 10px;
+            background: #111;
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 15px;
+            background: #333;
+            border-radius: 8px;
+        }
+        .debug-info {
+            background: #444;
+            padding: 10px;
+            border-radius: 5px;
+            font-family: monospace;
+            white-space: pre-wrap;
+        }
+    </style>
+</head>
+<body>
+    <h1>背景图片调试测试</h1>
+    
+    <div class="test-section">
+        <h2>单独测试每个背景图片</h2>
+        <div id="imageTests"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>使用PixelImageLoader测试</h2>
+        <canvas id="loaderCanvas" width="600" height="400"></canvas>
+        <button onclick="testPixelLoader()">测试PixelImageLoader</button>
+        <div class="debug-info" id="debugOutput"></div>
+    </div>
+
+    <script src="pixel-image-loader.js"></script>
+    <script>
+        const debugOutput = document.getElementById('debugOutput');
+        
+        function log(message) {
+            console.log(message);
+            debugOutput.textContent += new Date().toLocaleTimeString() + ': ' + message + '\n';
+        }
+        
+        // 测试单个图片
+        async function testSingleImages() {
+            const container = document.getElementById('imageTests');
+            const bgPaths = [
+                './assets/background/background_1.png',
+                './assets/background/background_2.png', 
+                './assets/background/background_3.png',
+                './assets/background/background_4.png',
+                './assets/background/background_5.png',
+                './assets/background/background_6.png',
+                './assets/background/background_7.png',
+                './assets/background/start_screen_background.png'
+            ];
+            
+            for (let i = 0; i < bgPaths.length; i++) {
+                const path = bgPaths[i];
+                const section = document.createElement('div');
+                section.innerHTML = `<h3>${path}</h3>`;
+                
+                const canvas = document.createElement('canvas');
+                canvas.width = 300;
+                canvas.height = 200;
+                const ctx = canvas.getContext('2d');
+                
+                const img = new Image();
+                img.onload = () => {
+                    ctx.drawImage(img, 0, 0, 300, 200);
+                    log(`✅ ${path} 加载成功 (${img.width}x${img.height})`);
+                };
+                img.onerror = () => {
+                    log(`❌ ${path} 加载失败`);
+                    ctx.fillStyle = '#800';
+                    ctx.fillRect(0, 0, 300, 200);
+                    ctx.fillStyle = '#fff';
+                    ctx.fillText('加载失败', 10, 100);
+                };
+                img.src = path;
+                
+                section.appendChild(canvas);
+                container.appendChild(section);
+            }
+        }
+        
+        // 测试PixelImageLoader
+        async function testPixelLoader() {
+            log('=== 测试PixelImageLoader ===');
+            
+            try {
+                const success = await imageLoader.loadAllImages(IMAGE_CONFIGS);
+                log(`图像加载结果: ${success}`);
+                log(`已加载图片数: ${imageLoader.loadedImages}/${imageLoader.totalImages}`);
+                
+                // 测试每个背景图片
+                for (let i = 1; i <= 7; i++) {
+                    const bgName = `background_${i}`;
+                    const bgImg = imageLoader.getImage(bgName);
+                    if (bgImg) {
+                        log(`✅ ${bgName} 在loader中存在 (${bgImg.width}x${bgImg.height})`);
+                    } else {
+                        log(`❌ ${bgName} 在loader中不存在`);
+                    }
+                }
+                
+                // 测试开始界面背景
+                const startBg = imageLoader.getImage('start_screen_background');
+                if (startBg) {
+                    log(`✅ start_screen_background 在loader中存在 (${startBg.width}x${startBg.height})`);
+                } else {
+                    log(`❌ start_screen_background 在loader中不存在`);
+                }
+                
+                // 在canvas上绘制随机背景
+                const canvas = document.getElementById('loaderCanvas');
+                const ctx = canvas.getContext('2d');
+                
+                const randomBg = imageLoader.getRandomBackground();
+                if (randomBg) {
+                    const bgImage = imageLoader.getImage(randomBg);
+                    if (bgImage) {
+                        ctx.drawImage(bgImage, 0, 0, 600, 400);
+                        log(`✅ 绘制背景成功: ${randomBg}`);
+                    } else {
+                        log(`❌ 无法绘制背景: ${randomBg}`);
+                    }
+                } else {
+                    log(`❌ getRandomBackground 返回 null`);
+                }
+                
+            } catch (error) {
+                log(`错误: ${error.message}`);
+            }
+        }
+        
+        // 页面加载后立即测试
+        window.onload = () => {
+            testSingleImages();
+            setTimeout(testPixelLoader, 1000);
+        };
+    </script>
+</body>
+</html>

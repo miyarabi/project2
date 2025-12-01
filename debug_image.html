@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>图片加载调试</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            background: #1a1a1a;
+            color: white;
+            font-family: Arial, sans-serif;
+        }
+        .debug-info {
+            background: #333;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 10px 0;
+        }
+        .image-preview {
+            background: #222;
+            padding: 10px;
+            border: 2px solid #444;
+            margin: 10px 0;
+            text-align: center;
+        }
+        .status {
+            padding: 5px 10px;
+            border-radius: 3px;
+            margin: 5px 0;
+        }
+        .success { background: #2d5a2d; }
+        .error { background: #5a2d2d; }
+        .warning { background: #5a5a2d; }
+    </style>
+</head>
+<body>
+    <h1>🔍 图片加载调试</h1>
+    
+    <div class="debug-info">
+        <h3>检查状态</h3>
+        <div id="status-container"></div>
+    </div>
+    
+    <div class="image-preview">
+        <h3>图片预览</h3>
+        <canvas id="testCanvas" width="400" height="200" style="background: #000; border: 1px solid #555;"></canvas>
+        <p id="imageInfo"></p>
+    </div>
+    
+    <div class="debug-info">
+        <h3>控制台日志</h3>
+        <div id="console-log" style="background: #000; padding: 10px; border-radius: 3px; font-family: monospace; max-height: 200px; overflow-y: auto;"></div>
+    </div>
+
+    <script>
+        // 简化版的图像加载器用于测试
+        class TestImageLoader {
+            constructor() {
+                this.images = {};
+                this.loadedImages = 0;
+                this.totalImages = 0;
+            }
+            
+            loadImage(name, filePath) {
+                return new Promise((resolve, reject) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        const canvas = document.createElement('canvas');
+                        const ctx = canvas.getContext('2d');
+                        canvas.width = img.width;
+                        canvas.height = img.height;
+                        
+                        ctx.imageSmoothingEnabled = false;
+                        ctx.drawImage(img, 0, 0);
+                        
+                        this.images[name] = canvas;
+                        this.loadedImages++;
+                        console.log(`✅ 成功加载: ${name} (${img.width}x${img.height})`);
+                        resolve();
+                    };
+                    img.onerror = () => {
+                        console.log(`❌ 加载失败: ${name} (${filePath})`);
+                        reject(new Error(`Failed to load ${name}`));
+                    };
+                    img.src = filePath;
+                });
+            }
+            
+            async loadAllImages(imageConfigs) {
+                this.totalImages = imageConfigs.length;
+                this.loadedImages = 0;
+                
+                const promises = imageConfigs.map(config => 
+                    this.loadImage(config.name, config.path)
+                        .then(() => {
+                            logStatus(`✅ ${config.name}`, 'success');
+                        })
+                        .catch(error => {
+                            logStatus(`❌ ${config.name}: ${error.message}`, 'error');
+                        })
+                );
+                
+                await Promise.allSettled(promises);
+                return this.loadedImages > 0;
+            }
+            
+            getImage(name) {
+                return this.images[name];
+            }
+            
+            hasPlayerImage() {
+                return this.getImage('player_spritesheet') || this.getImage('player_idle');
+            }
+            
+            drawPixelImage(ctx, imageName, x, y, width, height) {
+                const img = this.getImage(imageName);
+                if (!img) return false;
+                
+                ctx.imageSmoothingEnabled = false;
+                ctx.drawImage(img, x - width/2, y - height/2, width, height);
+                return true;
+            }
+        }
+        
+        function logStatus(message, type = 'info') {
+            const container = document.getElementById('status-container');
+            const status = document.createElement('div');
+            status.className = `status ${type}`;
+            status.textContent = message;
+            container.appendChild(status);
+            
+            // 同时添加到控制台日志
+            logToConsole(message);
+        }
+        
+        function logToConsole(message) {
+            const logDiv = document.getElementById('console-log');
+            const time = new Date().toLocaleTimeString();
+            logDiv.innerHTML += `[${time}] ${message}\n`;
+            logDiv.scrollTop = logDiv.scrollHeight;
+        }
+        
+        async function testImageLoading() {
+            const loader = new TestImageLoader();
+            const canvas = document.getElementById('testCanvas');
+            const ctx = canvas.getContext('2d');
+            
+            const IMAGE_CONFIGS = [
+                {
+                    name: 'player_spritesheet',
+                    path: 'assets/player/spritesheet.png',
+                },
+                {
+                    name: 'player_idle',
+                    path: 'assets/player/idle.png',
+                }
+            ];
+            
+            logToConsole('开始测试图像加载...');
+            
+            // 测试加载
+            const success = await loader.loadAllImages(IMAGE_CONFIGS);
+            logToConsole(`加载完成: ${loader.loadedImages}/${loader.totalImages}`);
+            
+            // 检查是否有玩家图像
+            const hasPlayerImage = loader.hasPlayerImage();
+            logStatus(`玩家图像检查: ${hasPlayerImage ? '✅ 存在' : '❌ 不存在'}`, hasPlayerImage ? 'success' : 'warning');
+            
+            // 绘制测试
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            if (loader.getImage('player_idle')) {
+                const success = loader.drawPixelImage(ctx, 'player_idle', 100, 100, 50, 50);
+                logStatus(`绘制 idle 图像: ${success ? '✅ 成功' : '❌ 失败'}`, success ? 'success' : 'error');
+            }
+            
+            if (loader.getImage('player_spritesheet')) {
+                const success = loader.drawPixelImage(ctx, 'player_spritesheet', 300, 100, 50, 50);
+                logStatus(`绘制 spritesheet 图像: ${success ? '✅ 成功' : '❌ 失败'}`, success ? 'success' : 'error');
+            }
+            
+            // 显示图像信息
+            const idleImg = loader.getImage('player_idle');
+            const spriteImg = loader.getImage('player_spritesheet');
+            
+            let info = '';
+            if (idleImg) {
+                info += `Idle: ${idleImg.width}×${idleImg.height}px | `;
+            }
+            if (spriteImg) {
+                info += `Sprite: ${spriteImg.width}×${spriteImg.height}px`;
+            }
+            
+            document.getElementById('imageInfo').textContent = info || '未找到图像';
+            
+            return hasPlayerImage;
+        }
+        
+        // 页面加载完成后运行测试
+        window.addEventListener('load', () => {
+            logToConsole('页面加载完成，开始测试...');
+            testImageLoading();
+        });
+    </script>
+</body>
+</html>

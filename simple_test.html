@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>简单图片测试</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            background: #1a1a1a;
+            color: white;
+            font-family: Arial, sans-serif;
+        }
+        .test-area {
+            background: #000;
+            border: 2px solid #444;
+            margin: 20px 0;
+            text-align: center;
+        }
+        canvas {
+            background: #222;
+            border: 1px solid #555;
+            margin: 10px;
+        }
+        .status {
+            background: #333;
+            padding: 10px;
+            border-radius: 5px;
+            margin: 10px 0;
+        }
+        .success { color: #4CAF50; }
+        .error { color: #f44336; }
+    </style>
+</head>
+<body>
+    <h1>🎮 简单图片测试</h1>
+    
+    <div class="status" id="status">
+        <p>状态: 检测中...</p>
+    </div>
+    
+    <div class="test-area">
+        <canvas id="canvas1" width="400" height="200"></canvas>
+        <p>直接加载测试</p>
+    </div>
+    
+    <div class="test-area">
+        <canvas id="canvas2" width="400" height="200"></canvas>
+        <p>动画效果测试</p>
+    </div>
+
+    <script>
+        function updateStatus(message, isSuccess = false) {
+            const statusDiv = document.getElementById('status');
+            statusDiv.innerHTML = `<p class="${isSuccess ? 'success' : 'error'}">${message}</p>`;
+        }
+
+        function testDirectImageLoad() {
+            const canvas = document.getElementById('canvas1');
+            const ctx = canvas.getContext('2d');
+            const img = new Image();
+            
+            img.onload = function() {
+                ctx.imageSmoothingEnabled = false;
+                ctx.drawImage(img, 175, 75, 50, 50);
+                updateStatus(`✅ 图片加载成功: ${img.width}×${img.height}px`, true);
+            };
+            
+            img.onerror = function() {
+                updateStatus('❌ 图片加载失败: assets/player/idle.png');
+            };
+            
+            img.src = 'assets/player/idle.png';
+        }
+
+        function testAnimation() {
+            const canvas = document.getElementById('canvas2');
+            const ctx = canvas.getContext('2d');
+            let frame = 0;
+            
+            function animate() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                
+                // 绘制背景网格
+                ctx.strokeStyle = '#333';
+                for (let i = 0; i < canvas.width; i += 20) {
+                    ctx.beginPath();
+                    ctx.moveTo(i, 0);
+                    ctx.lineTo(i, canvas.height);
+                    ctx.stroke();
+                }
+                for (let i = 0; i < canvas.height; i += 20) {
+                    ctx.beginPath();
+                    ctx.moveTo(0, i);
+                    ctx.lineTo(canvas.width, i);
+                    ctx.stroke();
+                }
+                
+                // 模拟玩家移动
+                const x = 200 + Math.sin(frame * 0.05) * 50;
+                const y = 100;
+                
+                // 绘制图片
+                const img = new Image();
+                img.onload = function() {
+                    ctx.imageSmoothingEnabled = false;
+                    ctx.drawImage(img, x - 25, y - 25, 50, 50);
+                    
+                    // 绘制边框
+                    ctx.strokeStyle = '#00ff00';
+                    ctx.strokeRect(x - 25, y - 25, 50, 50);
+                };
+                img.src = 'assets/player/idle.png';
+                
+                frame++;
+                requestAnimationFrame(animate);
+            }
+            
+            animate();
+        }
+
+        // 页面加载完成后开始测试
+        window.addEventListener('load', function() {
+            console.log('页面加载完成，开始测试...');
+            testDirectImageLoad();
+            testAnimation();
+        });
+
+        // 检查文件是否存在
+        fetch('assets/player/idle.png')
+            .then(response => {
+                if (response.ok) {
+                    console.log('✅ 文件访问成功');
+                } else {
+                    console.log('❌ 文件访问失败:', response.status);
+                }
+            })
+            .catch(error => {
+                console.log('❌ 网络错误:', error);
+            });
+    </script>
+</body>
+</html>

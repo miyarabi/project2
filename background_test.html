@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>背景图片测试</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            background: #1a1a1a;
+            color: white;
+            font-family: Arial, sans-serif;
+        }
+        .test-area {
+            background: #000;
+            border: 2px solid #444;
+            margin: 20px 0;
+            text-align: center;
+            padding: 20px;
+        }
+        canvas {
+            background: #222;
+            border: 1px solid #555;
+            margin: 10px;
+        }
+        .status {
+            background: #333;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 10px 0;
+        }
+        .success { color: #4CAF50; }
+        .error { color: #f44336; }
+        .warning { color: #FF9800; }
+        .file-input {
+            background: #444;
+            padding: 10px;
+            border-radius: 5px;
+            margin: 10px 0;
+            border: 2px dashed #666;
+        }
+        .file-input input {
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <h1>🎨 背景图片测试</h1>
+    
+    <div class="status" id="status">
+        <p>状态: 检测中...</p>
+    </div>
+    
+    <div class="file-input">
+        <h3>背景图片放置位置</h3>
+        <p>将你的背景图片放置在: <code>assets/background/background.png</code></p>
+        <p>推荐尺寸: 1200×800像素</p>
+    </div>
+    
+    <div class="test-area">
+        <h3>当前背景效果</h3>
+        <canvas id="gameCanvas" width="1200" height="800" style="max-width: 100%; height: auto;"></canvas>
+        <p>模拟游戏中的背景效果（包含星星）</p>
+    </div>
+    
+    <div class="test-area">
+        <h3>纯背景预览</h3>
+        <canvas id="bgCanvas" width="600" height="400"></canvas>
+        <p>仅显示背景图片</p>
+    </div>
+
+    <script>
+        // 简化版游戏背景系统用于测试
+        class BackgroundTester {
+            constructor() {
+                this.canvas = document.getElementById('gameCanvas');
+                this.bgCanvas = document.getElementById('bgCanvas');
+                this.ctx = this.canvas.getContext('2d');
+                this.bgCtx = this.bgCanvas.getContext('2d');
+                
+                // 星星数据
+                this.stars = [];
+                for (let i = 0; i < 150; i++) {
+                    this.stars.push({
+                        x: Math.random() * 1200,
+                        y: Math.random() * 800,
+                        size: Math.random() * 2,
+                        twinkle: Math.random() * Math.PI * 2
+                    });
+                }
+                
+                this.frameCount = 0;
+                this.backgroundImage = null;
+                this.loadBackgroundImage();
+            }
+            
+            async loadBackgroundImages() {
+                this.backgroundImages = [];
+                let loadedCount = 0;
+                
+                // 尝试加载多张背景
+                for (let i = 1; i <= 5; i++) {
+                    try {
+                        const response = await fetch(`assets/background/background_${i}.png`);
+                        if (response.ok) {
+                            const img = new Image();
+                            await new Promise((resolve) => {
+                                img.onload = () => {
+                                    this.backgroundImages.push({
+                                        name: `background_${i}`,
+                                        image: img
+                                    });
+                                    loadedCount++;
+                                    resolve();
+                                };
+                                img.onerror = () => resolve();
+                                img.src = `assets/background/background_${i}.png`;
+                            });
+                        }
+                    } catch (error) {
+                        console.log(`背景${i}加载失败`);
+                    }
+                }
+                
+                // 尝试加载单张背景（兼容）
+                try {
+                    const response = await fetch('assets/background/background.png');
+                    if (response.ok) {
+                        const img = new Image();
+                        await new Promise((resolve) => {
+                            img.onload = () => {
+                                this.backgroundImages.push({
+                                    name: 'background',
+                                    image: img
+                                });
+                                loadedCount++;
+                                resolve();
+                            };
+                            img.onerror = () => resolve();
+                            img.src = 'assets/background/background.png';
+                        });
+                    }
+                } catch (error) {
+                    console.log('单张背景加载失败');
+                }
+                
+                // 设置随机背景
+                if (this.backgroundImages.length > 0) {
+                    const randomBg = this.backgroundImages[Math.floor(Math.random() * this.backgroundImages.length)];
+                    this.backgroundImage = randomBg.image;
+                    this.updateStatus(`✅ 成功加载 ${loadedCount} 张背景，随机选择: ${randomBg.name}`, true);
+                } else {
+                    this.updateStatus('⚠️ 未找到背景图片，使用默认渐变', false);
+                }
+            }
+            
+            updateStatus(message, isSuccess = false) {
+                const statusDiv = document.getElementById('status');
+                statusDiv.innerHTML = `<p class="${isSuccess ? 'success' : (message.includes('⚠️') ? 'warning' : 'error')}">${message}</p>`;
+            }
+            
+            drawDefaultBackground(ctx, width, height) {
+                // 默认渐变背景
+                const gradient = ctx.createLinearGradient(0, 0, 0, height);
+                gradient.addColorStop(0, '#1a2332');
+                gradient.addColorStop(1, '#0a0e1a');
+                ctx.fillStyle = gradient;
+                ctx.fillRect(0, 0, width, height);
+            }
+            
+            drawStars(ctx, width, height) {
+                ctx.imageSmoothingEnabled = false;
+                this.stars.forEach(star => {
+                    // 更新闪烁
+                    star.twinkle += 0.066;
+                    if (star.twinkle > Math.PI * 2) {
+                        star.twinkle -= Math.PI * 2;
+                    }
+                    
+                    const alpha = (Math.sin(star.twinkle) + 1) / 2 * 0.8 + 0.2;
+                    
+                    ctx.save();
+                    ctx.globalAlpha = alpha;
+                    ctx.fillStyle = '#FFFFFF';
+                    
+                    const starSize = star.size > 1.5 ? 6 : 4;
+                    ctx.fillRect(
+                        Math.floor(star.x - starSize/2),
+                        Math.floor(star.y - starSize/2),
+                        starSize,
+                        starSize
+                    );
+                    
+                    ctx.restore();
+                });
+            }
+            
+            draw() {
+                // 绘制游戏画布
+                if (this.backgroundImage) {
+                    // 使用自定义背景
+                    this.ctx.imageSmoothingEnabled = false;
+                    this.ctx.drawImage(this.backgroundImage, 0, 0, 1200, 800);
+                } else {
+                    // 使用默认背景
+                    this.drawDefaultBackground(this.ctx, 1200, 800);
+                }
+                
+                // 绘制星星
+                this.drawStars(this.ctx, 1200, 800);
+                
+                // 绘制纯背景预览
+                if (this.backgroundImage) {
+                    this.bgCtx.imageSmoothingEnabled = false;
+                    this.bgCtx.clearRect(0, 0, 600, 400);
+                    this.bgCtx.drawImage(this.backgroundImage, 0, 0, 600, 400);
+                } else {
+                    this.bgCtx.clearRect(0, 0, 600, 400);
+                    this.drawDefaultBackground(this.bgCtx, 600, 400);
+                    this.bgCtx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+                    this.bgCtx.font = '16px Arial';
+                    this.bgCtx.textAlign = 'center';
+                    this.bgCtx.fillText('请将背景图片放置在 assets/background/background.png', 300, 200);
+                }
+                
+                this.frameCount++;
+                requestAnimationFrame(() => this.draw());
+            }
+        }
+        
+        // 添加切换背景按钮
+        function switchBackground() {
+            if (tester.backgroundImages.length > 0) {
+                const currentIndex = tester.backgroundImages.findIndex(bg => bg.image === tester.backgroundImage);
+                const nextIndex = (currentIndex + 1) % tester.backgroundImages.length;
+                const nextBg = tester.backgroundImages[nextIndex];
+                tester.backgroundImage = nextBg.image;
+                tester.updateStatus(`🎨 切换到背景: ${nextBg.name}`, true);
+            }
+        }
+        
+        // 启动测试
+        window.addEventListener('load', () => {
+            console.log('开始背景测试...');
+            const tester = new BackgroundTester();
+            tester.loadBackgroundImages().then(() => {
+                tester.draw();
+                
+                // 添加切换按钮
+                const buttonArea = document.querySelector('.test-area');
+                const switchBtn = document.createElement('button');
+                switchBtn.textContent = '🎨 切换背景';
+                switchBtn.onclick = switchBackground;
+                switchBtn.style.margin = '10px';
+                switchBtn.style.padding = '10px 20px';
+                switchBtn.style.fontSize = '16px';
+                buttonArea.appendChild(switchBtn);
+            });
+        });
+    </script>
+</body>
+</html>
